@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="在线机票预订系统 - 方案一：瘦客户端（Vue 3 + Java 协调服务器 + 三家航空公司服务器）">
+  <title>SkyTrip 云途票务 · 在线机票预订（方案一 · 瘦客户端）</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div id="app" v-cloak>
+  <!-- ============================== HEADER ============================== -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#" @click.prevent="scrollTop" aria-label="SkyTrip 云途票务首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M3.4 11.5 20.4 4.3c.8-.3 1.5.4 1.2 1.2l-5.8 15.1c-.3.8-1.4.8-1.8.1l-2.6-5.1-5.1-2.6c-.7-.4-.7-1.5.1-1.8l-3-.7Z" fill="currentColor"/><path d="m11.4 14.4 1.2 3.6 1.9-4.7 4.2-6.3-6.6 5.7-.7 1.7Z" fill="#1d4ed8" opacity=".55"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>SkyTrip 云途票务</strong>
+          <small>ONLINE AIRLINE BOOKING</small>
+        </span>
+      </a>
+
+      <div class="header-right">
+        <button type="button" class="header-manage" @click="openLookup">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4h10a2 2 0 0 1 2 2v14l-3-2-2 2-2-2-2 2-2-2-3 2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 9h6M9 12.5h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          管理预订
+        </button>
+        <span class="arch-pill">方案一 · 瘦客户端</span>
+        <span class="header-note">软件体系结构分组实验</span>
+        <span class="health-pill" :class="healthClass" :title="healthTitle">
+          <span class="health-dot"></span>
+          {{ healthText }}
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- =============================== HERO =============================== -->
+    <section class="hero">
+      <div class="hero-glow hero-glow-a" aria-hidden="true"></div>
+      <div class="hero-glow hero-glow-b" aria-hidden="true"></div>
+      <svg class="hero-routes" viewBox="0 0 1200 400" fill="none" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M-40 340 C 220 270, 420 120, 700 180 S 1020 260, 1260 110" stroke="rgba(255,255,255,.13)" stroke-width="1.5" stroke-dasharray="5 9"/>
+        <path d="M-20 90 C 230 170, 470 40, 760 100 S 1080 130, 1250 40" stroke="rgba(255,255,255,.08)" stroke-width="1.5"/>
+      </svg>
+
+      <div class="container hero-inner">
+        <div class="hero-copy">
+          <p class="hero-eyebrow">FLIGHT BOOKING · GROUP LAB 02</p>
+          <h1>让每一段行程，<br><span>都清晰抵达。</span></h1>
+          <p class="hero-sub">
+            搜索、比价、预订与取消，一站式完成。<br>
+            业务规则集中在服务端，浏览器只负责呈现与交互。
+          </p>
+          <ul class="hero-points">
+            <li><span class="point-dot"></span>三家航司独立库存</li>
+            <li><span class="point-dot"></span>直飞与跨航司中转</li>
+            <li><span class="point-dot"></span>同航司自动优惠</li>
+          </ul>
+        </div>
+
+        <div class="hero-steps" aria-label="预订流程">
+          <div class="hero-step active">
+            <span class="step-index">01</span>
+            <div>
+              <strong>搜索行程</strong>
+              <small>选择城市、日期与排序偏好</small>
+            </div>
+          </div>
+          <div class="hero-step">
+            <span class="step-index">02</span>
+            <div>
+              <strong>填写信息</strong>
+              <small>录入乘客并选择座位偏好</small>
+            </div>
+          </div>
+          <div class="hero-step">
+            <span class="step-index">03</span>
+            <div>
+              <strong>获取收据</strong>
+              <small>保存订单号，可查询或取消</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ SEARCH CARD ============================ -->
+    <div class="container search-wrap" id="search">
+        <section v-if="meta" class="search-card" aria-label="航班搜索">
+          <div class="search-head">
+            <div class="search-title">
+              <span class="search-ico" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.9"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </span>
+              <div>
+                <p class="eyebrow dark">FIND YOUR FLIGHT</p>
+                <h2>查找合适的航班</h2>
+              </div>
+            </div>
+            <span class="trip-type-pill">单程 · 最多中转一次</span>
+          </div>
+
+          <form @submit.prevent="submitSearch" novalidate>
+            <div class="search-fields">
+              <div class="sf-field">
+                <label for="from-city">出发城市</label>
+                <div class="sf-control select-wrap">
+                  <select id="from-city" v-model="form.from">
+                    <option value="" disabled>请选择出发城市</option>
+                    <option v-for="c in meta.cities" :key="'from-' + c.code" :value="c.city">{{ c.city }} {{ c.code }}</option>
+                  </select>
+                  <svg class="chev" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+              </div>
+
+              <button type="button" class="swap-btn" @click="swapCities" aria-label="交换出发与到达城市" title="交换出发与到达城市">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M7 7h11m0 0-3.5-3.5M18 7l-3.5 3.5M17 17H6m0 0 3.5 3.5M6 17l3.5-3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+
+              <div class="sf-field">
+                <label for="to-city">到达城市</label>
+                <div class="sf-control select-wrap">
+                  <select id="to-city" v-model="form.to">
+                    <option value="" disabled>请选择到达城市</option>
+                    <option v-for="c in meta.cities" :key="'to-' + c.code" :value="c.city">{{ c.city }} {{ c.code }}</option>
+                  </select>
+                  <svg class="chev" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+              </div>
+
+              <div class="sf-field date-field">
+                <label for="travel-date">出发日期</label>
+                <div class="sf-control date-control">
+                  <input id="travel-date" v-model="form.date" type="date" :min="meta.minDate" :max="meta.maxDate">
+                </div>
+              </div>
+
+              <div class="sf-field pax-field">
+                <label for="pax-count">乘客人数</label>
+                <div class="sf-control select-wrap">
+                  <select id="pax-count" v-model.number="form.passengers">
+                    <option v-for="n in meta.maxPassengers" :key="'pax-' + n" :value="n">{{ n }} 位</option>
+                  </select>
+                  <svg class="chev" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="search-prefs">
+              <div class="pref-block">
+                <span class="pref-label">排序偏好</span>
+                <div class="sort-cards" role="group" aria-label="排序偏好">
+                  <button type="button" class="sort-card" :class="{ active: form.sort === 'price' }" :disabled="searching" @click="setFormSort('price')">
+                    <strong>价格最低</strong>
+                    <small>先看总价</small>
+                  </button>
+                  <button type="button" class="sort-card" :class="{ active: form.sort === 'time' }" :disabled="searching" @click="setFormSort('time')">
+                    <strong>时间最短</strong>
+                    <small>先看总时长</small>
+                  </button>
+                </div>
+              </div>
+
+              <div class="pref-block airlines-block">
+                <div class="pref-head">
+                  <span class="pref-label">航空公司</span>
+                  <small>可多选，不勾选即不限</small>
+                  <button type="button" class="chip-toggle" @click="toggleAllAirlines">{{ allAirlinesSelected ? '取消全选' : '全选' }}</button>
+                </div>
+                <div class="airline-cards">
+                  <label v-for="a in meta.airlines" :key="a.code" class="airline-card" :class="[airlineClass(a.code), { active: form.airlines.includes(a.code), offline: !a.online }]">
+                    <input type="checkbox" v-model="form.airlines" :value="a.code" :disabled="!a.online">
+                    <span class="airline-logo">{{ a.code }}</span>
+                    <span class="airline-info">
+                      <strong>{{ a.online ? a.name : a.code + '（离线）' }}</strong>
+                      <small v-if="a.online">同航司 {{ trimZero(a.ownDiscount) }}% 优惠</small>
+                      <small v-else>服务暂不可用</small>
+                    </span>
+                    <span class="airline-check" aria-hidden="true">
+                      <svg v-if="form.airlines.includes(a.code)" viewBox="0 0 24 24" fill="none"><path d="M5 12.5 10 17.5 19 7" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="search-bottom">
+              <p class="search-note">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                价格、余票、中转衔接与优惠均由服务端计算
+              </p>
+              <p v-if="formError" class="form-error" role="alert">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v5.5M12 16.3v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                {{ formError }}
+              </p>
+              <button type="submit" class="search-btn" :disabled="searching">
+                <svg v-if="!searching" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <span v-else class="spinner" aria-hidden="true"></span>
+                {{ searching ? '正在查询…' : '搜索航班' }}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section v-else class="search-card search-fallback">
+          <template v-if="metaError">
+            <div class="fallback-icon">!</div>
+            <h3>暂时无法加载航班服务</h3>
+            <p>{{ metaError }}</p>
+            <button type="button" class="btn btn-primary" @click="loadMetaAndInit">重新连接</button>
+          </template>
+          <template v-else>
+            <span class="spinner dark loading-spinner" aria-hidden="true"></span>
+            <p>正在连接协调服务器，加载城市与航空公司信息…</p>
+          </template>
+        </section>
+    </div>
+
+    <!-- ============================== RESULTS ============================== -->
+    <section class="results-section" id="results" ref="resultsEl" aria-live="polite">
+      <div class="container">
+        <div v-if="visibleWarnings.length" class="alert alert-warn search-warnings" role="status">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4 21 19.5H3L12 4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.2M12 17v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <div>
+            <strong>部分航空公司暂不可用，结果可能不完整：</strong>
+            <span v-for="(w, i) in visibleWarnings" :key="i">{{ w.message }}<template v-if="i < visibleWarnings.length - 1">；</template></span>
+          </div>
+        </div>
+
+        <!-- initial skeleton -->
+        <template v-if="searching && !results">
+          <div class="results-head">
+            <div>
+              <div class="sk-line sk-eyebrow"></div>
+              <div class="sk-line sk-title"></div>
+              <div class="sk-line sk-sub"></div>
+            </div>
+          </div>
+          <div v-for="n in 3" :key="'sk-' + n" class="trip-card skeleton-card">
+            <div class="sk-body">
+              <div class="sk-line sk-badge"></div>
+              <div class="sk-line sk-route"></div>
+              <div class="sk-line sk-track"></div>
+              <div class="sk-line sk-route short"></div>
+            </div>
+            <div class="sk-side">
+              <div class="sk-line sk-price"></div>
+              <div class="sk-line sk-btn"></div>
+            </div>
+          </div>
+        </template>
+
+        <!-- search error -->
+        <template v-else-if="searchError && !results">
+          <div class="state-card error-state">
+            <div class="state-ico">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5v5.5M12 16.2v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </div>
+            <h3>查询没有完成</h3>
+            <p>{{ searchError }}</p>
+            <button type="button" class="btn btn-primary" @click="submitSearch">重试查询</button>
+          </div>
+        </template>
+
+        <!-- results -->
+        <template v-else-if="results">
+          <div class="results-head">
+            <div class="results-head-main">
+              <p class="eyebrow dark">AVAILABLE ITINERARIES</p>
+              <h2>{{ results.query.from }} → {{ results.query.to }} 的可选行程</h2>
+              <p class="results-sub">
+                {{ cityCode(results.query.from) }} 出发 · {{ formatDateLong(results.query.date) }} · {{ results.query.passengers }} 位乘客 · {{ sortLabel(results.query.sort) }}
+              </p>
+            </div>
+            <span class="results-count-pill">{{ resultsCountText }}</span>
+          </div>
+
+          <div v-if="searching" class="refresh-bar" role="status">
+            <span class="spinner dark small" aria-hidden="true"></span> 正在重新查询并核算行程…
+          </div>
+
+          <template v-if="results.trips.length">
+            <article v-for="trip in visibleTrips" :key="trip.id" class="trip-card" :class="{ 'is-best-price': trip.isBestPrice, 'is-best-time': trip.isBestTime && !trip.isBestPrice }">
+              <div class="trip-main">
+                <div class="trip-head">
+                  <h3>{{ tripFromCity(trip) }} → {{ tripToCity(trip) }}</h3>
+                  <div class="trip-tags">
+                    <span v-if="trip.isBestPrice" class="tag tag-price">最低总价</span>
+                    <span v-if="trip.isBestTime" class="tag tag-time">时间最短</span>
+                    <span class="tag tag-neutral">{{ trip.stops === 0 ? '直飞' : '中转 ' + trip.stops + ' 次' }}</span>
+                    <span v-if="trip.sameAirline && trip.discountPercent > 0" class="tag tag-discount">{{ trip.discountAirlineName }} {{ trimZero(trip.discountPercent) }}% 同航司优惠</span>
+                    <span v-else-if="trip.sameAirline" class="tag tag-neutral">同航司</span>
+                    <span v-else class="tag tag-mix">跨航司组合</span>
+                  </div>
+                </div>
+
+                <div class="flow-legs">
+                  <template v-for="(leg, li) in trip.legs" :key="leg.airlineCode + leg.flightNumber">
+                    <div v-if="li > 0" class="connection-row">
+                      <span class="conn-line" aria-hidden="true"></span>
+                      <span class="conn-pill">
+                        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M9 7V5.5h6V7M9 12h6M9 15.5h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                        {{ trip.connections[li - 1].city }}（{{ trip.connections[li - 1].airportCode }}）中转 · 停留 {{ formatDuration(trip.connections[li - 1].layoverMinutes) }}
+                      </span>
+                      <span class="conn-line" aria-hidden="true"></span>
+                    </div>
+
+                    <div class="flow-leg">
+                      <div class="flow-end">
+                        <strong>{{ hm(leg.departureAt) }}</strong>
+                        <span>{{ leg.origin.city }} <small>{{ leg.origin.code }}</small></span>
+                      </div>
+                      <div class="flow-mid">
+                        <div class="flow-top">
+                          <span class="flight-pill" :class="airlineClass(leg.airlineCode)">{{ leg.flightNumber }}</span>
+                          <span class="flow-duration">{{ formatDuration(leg.durationMinutes) }}</span>
+                        </div>
+                        <div class="flow-track" aria-hidden="true">
+                          <span class="flow-dash"></span>
+                          <span class="flow-plane">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 12c0 .7-.5 1.2-1.2 1.2h-5.6l-3.1 7.3H9.4l1.6-7.3H5.8l-1.6 2.3H2.6L3.5 12 2.6 8.5h1.6l1.6 2.3H11L9.4 3.5h2.2l3.1 7.3h5.6c.7 0 1.2.5 1.2 1.2Z"/></svg>
+                          </span>
+                          <span class="flow-dash"></span>
+                        </div>
+                        <div class="flow-bottom">{{ leg.airlineName }} · {{ leg.origin.code }} → {{ leg.destination.code }}</div>
+                      </div>
+                      <div class="flow-end right">
+                        <strong>{{ hm(leg.arrivalAt) }}</strong>
+                        <span>{{ leg.destination.city }} <small>{{ leg.destination.code }}</small></span>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+
+                <div class="trip-foot">
+                  <span>总行程时长 <strong>{{ formatDuration(trip.durationMinutes) }}</strong></span>
+                  <span class="foot-sep">·</span>
+                  <span>{{ trip.passengerCount }} 位乘客</span>
+                  <span class="foot-sep">·</span>
+                  <span>余票 {{ seatsSummary(trip) }}</span>
+                  <span class="foot-sep">·</span>
+                  <span>票价含全部航段</span>
+                </div>
+              </div>
+
+              <div class="trip-price">
+                <span class="price-label">{{ trip.passengerCount }} 位乘客合计</span>
+                <s v-if="trip.discountTotal > 0" class="price-base">{{ formatMoney(trip.baseTotal) }}</s>
+                <div class="price-main">
+                  <strong>{{ formatMoney(trip.totalPrice) }}</strong>
+                </div>
+                <span v-if="trip.discountTotal > 0" class="price-save">已优惠 {{ formatMoney(trip.discountTotal) }}</span>
+                <p class="price-note">
+                  <template v-if="trip.discountTotal > 0">{{ trip.discountAirlineName }} 同航司优惠 · 人均 {{ formatMoney(trip.pricePerPerson) }}</template>
+                  <template v-else-if="trip.sameAirline">同航司行程 · 人均 {{ formatMoney(trip.pricePerPerson) }}</template>
+                  <template v-else>跨航司组合，无同航司优惠 · 人均 {{ formatMoney(trip.pricePerPerson) }}</template>
+                </p>
+                <p class="price-fine">以提交预订时服务端核验为准</p>
+                <button type="button" class="select-btn" @click="openBooking(trip)">选择此行程</button>
+              </div>
+            </article>
+
+            <div v-if="hasMoreTrips" class="more-wrap">
+              <button type="button" class="btn btn-ghost btn-more" @click="visibleCount += RESULT_PAGE_SIZE">
+                显示更多行程（还有 {{ results.trips.length - visibleTrips.length }} 个）
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+            <p class="results-disclaimer">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v5.5M12 7.8v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+              行程组合、机场最短中转时间、实时余票、同航司折扣与全部价格均由协调服务器计算；仅展示满足全部乘机人余票要求的航班。价格单位：人民币（CNY）。
+            </p>
+          </template>
+
+          <div v-else class="state-card empty-state">
+            <div class="state-ico">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M3.5 11.5 20.5 4.5c.6-.3 1.2.3 1 1l-4.2 14c-.2.7-1.1.8-1.5.2l-3.2-4.4-4.4-2.2c-.6-.3-.6-1.2-.1-1.5l-4.6-1.1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </div>
+            <h3>暂未找到符合条件的行程</h3>
+            <p>
+              {{ results.query.from }} → {{ results.query.to }} 在 {{ formatDateLong(results.query.date) }} 没有满足
+              {{ results.query.passengers }} 人余票及中转时间要求的航班组合。
+            </p>
+            <div class="empty-tips">
+              <span>试试：</span>
+              <button type="button" @click="tryDateOffset(1)">换后一天</button>
+              <button type="button" @click="tryDateOffset(2)">换后两天</button>
+              <button type="button" v-if="results.query.airlines.length < meta.airlines.filter(a => a.online).length" @click="selectAllAndSearch">勾选全部航空公司</button>
+            </div>
+          </div>
+        </template>
+
+        <template v-else-if="!searching && !searchError">
+          <div class="state-card idle-state">
+            <div class="state-ico">
+              <svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+            </div>
+            <h3>填写上方条件，开始查找航班</h3>
+            <p>选择出发城市、到达城市、日期和乘机人数，系统会实时查询三家航空公司并组合最优行程。</p>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- ========================= ARCHITECTURE STRIP ========================= -->
+    <section class="architecture-section">
+      <div class="container">
+        <div class="arch-card">
+          <div class="arch-head">
+            <div>
+              <p class="eyebrow dark">ARCHITECTURE · SOLUTION 1</p>
+              <h2>瘦客户端 · 三层客户机 / 服务器结构</h2>
+            </div>
+            <span class="arch-badge">Thin Client</span>
+          </div>
+          <div class="arch-flow" aria-label="方案一架构流程">
+            <div class="arch-node browser">
+              <span class="node-ico">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M3 8.5h18M8 21h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </span>
+              <div><strong>浏览器瘦客户端</strong><small>Vue 3 · 仅负责输入与展示</small></div>
+            </div>
+            <span class="arch-arrow" aria-hidden="true">→</span>
+            <div class="arch-node coordinator">
+              <span class="node-ico">
+                <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="6" rx="2" stroke="currentColor" stroke-width="1.7"/><rect x="4" y="14" width="16" height="6" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M8 7h.2M8 17h.2M12 10v4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </span>
+              <div><strong>协调服务器</strong><small>组合航班 · 校验中转 · 计价 · 预订编排</small></div>
+            </div>
+            <span class="arch-arrow" aria-hidden="true">→</span>
+            <div class="arch-node airlines">
+              <span class="node-ico">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M2.8 12.2 21 5.3l-5.1 13.4-3.5-4.7-4.6-1.9Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+              </span>
+              <div><strong>航空公司服务器 × 3</strong><small>SB 天桥 · EC 东云 · SR 丝路</small></div>
+            </div>
+            <span class="arch-arrow" aria-hidden="true">→</span>
+            <div class="arch-node databases">
+              <span class="node-ico">
+                <svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="6" rx="7" ry="2.8" stroke="currentColor" stroke-width="1.7"/><path d="M5 6v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-6" stroke="currentColor" stroke-width="1.7"/></svg>
+              </span>
+              <div><strong>独立数据库 × 3</strong><small>每家航司独立账户与表空间</small></div>
+            </div>
+          </div>
+          <div class="arch-notes">
+            <div>
+              <strong>逻辑分层</strong>
+              <p>界面展示、业务逻辑、数据访问完全分离；浏览器不包含任何比价、余票或中转规则。</p>
+            </div>
+            <div>
+              <strong>跨航司协作</strong>
+              <p>协调服务器聚合三家航司数据，跨航司行程逐段预订，任一航段失败自动补偿释放已占座位。</p>
+            </div>
+            <div>
+              <strong>数据自治</strong>
+              <p>每家航空公司拥有独立数据库账户；统一表结构便于替换为 MySQL / Oracle。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =============================== FOOTER =============================== -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <span class="brand-mark small" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M3.4 11.5 20.4 4.3c.8-.3 1.5.4 1.2 1.2l-5.8 15.1c-.3.8-1.4.8-1.8.1l-2.6-5.1-5.1-2.6c-.7-.4-.7-1.5.1-1.8l-3-.7Z" fill="currentColor"/></svg>
+        </span>
+        <span>SkyTrip 云途票务 · 在线机票预订系统</span>
+      </div>
+      <div class="footer-meta">
+        <span>方案一：瘦客户端（Vue 3 + Java 协调服务器 + 3 家航空公司服务器 + H2）</span>
+        <span class="footer-dot">·</span>
+        <span>软件体系结构分组实验</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ============================== MODALS ============================== -->
+  <transition name="fade">
+    <div v-if="bookingOpen" class="modal-backdrop" @click.self="closeModal" role="presentation">
+      <section class="modal-panel" :class="receipt ? 'modal-receipt' : (bookingView === 'book' ? 'modal-booking' : 'modal-lookup')" role="dialog" aria-modal="true" :aria-label="modalTitle" tabindex="-1" ref="modalEl">
+
+        <!-- ---------- 1. Booking form: left form + right dark price preview ---------- -->
+        <template v-if="bookingView === 'book' && !receipt">
+          <div class="booking-layout">
+            <div class="booking-main">
+              <header class="booking-head">
+                <span class="bh-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v1.2a2.3 2.3 0 0 0 0 4.6v3.2a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5v-3.2a2.3 2.3 0 0 0 0-4.6V7.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14.5 5v14" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2 3"/></svg>
+                </span>
+                <div class="bh-text">
+                  <p class="eyebrow dark">REVIEW &amp; BOOK</p>
+                  <h2>确认行程与乘客信息</h2>
+                </div>
+                <button type="button" class="btn btn-ghost btn-back" @click="closeModal" :disabled="bookingSubmitting">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5m0 0 6-6m-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  返回结果
+                </button>
+              </header>
+
+              <div class="booking-scroll">
+                <!-- 01 selected trip -->
+                <section class="book-section">
+                  <div class="book-sec-head">
+                    <span class="step-chip">01</span>
+                    <div><h3>已选行程</h3><p>请核对航班日期、时间与航段</p></div>
+                  </div>
+                  <div class="selected-trip">
+                    <div class="st-top">
+                      <div class="st-route">
+                        <strong>{{ tripFromCity(bookingTrip) }}</strong>
+                        <span class="st-plane" aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 12c0 .7-.5 1.2-1.2 1.2h-5.6l-3.1 7.3H9.4l1.6-7.3H5.8l-1.6 2.3H2.6L3.5 12 2.6 8.5h1.6l1.6 2.3H11L9.4 3.5h2.2l3.1 7.3h5.6c.7 0 1.2.5 1.2 1.2Z"/></svg>
+                        </span>
+                        <strong>{{ tripToCity(bookingTrip) }}</strong>
+                      </div>
+                      <span class="st-stops">{{ bookingTrip.stops === 0 ? '直飞' : '中转 ' + bookingTrip.stops + ' 次' }}</span>
+                    </div>
+                    <div class="st-legs">
+                      <div v-for="(leg, li) in bookingTrip.legs" :key="leg.airlineCode + leg.flightNumber" class="st-leg">
+                        <span class="airline-logo sm" :class="airlineClass(leg.airlineCode)">{{ leg.airlineCode }}</span>
+                        <div class="st-leg-main">
+                          <div>
+                            <strong>{{ leg.airlineName }} {{ leg.flightNumber }}</strong>
+                            <span class="st-airport">{{ leg.origin.code }} → {{ leg.destination.code }}</span>
+                            <span v-if="li < bookingTrip.legs.length - 1" class="st-transfer-tag">中转 {{ bookingTrip.connections[li].city }} · 停留 {{ formatDuration(bookingTrip.connections[li].layoverMinutes) }}</span>
+                          </div>
+                          <small>{{ formatDateCN(leg.date) }} {{ hm(leg.departureAt) }} — {{ hm(leg.arrivalAt) }} · {{ formatDuration(leg.durationMinutes) }}</small>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="st-foot">
+                      <span>总行程时长 <strong>{{ formatDuration(bookingTrip.durationMinutes) }}</strong></span>
+                      <span>乘客 <strong>{{ bookingTrip.passengerCount }} 位</strong></span>
+                      <span>航班日期 <strong>{{ formatDateCN(bookingQuery.date) }}</strong></span>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- 02 passengers -->
+                <section class="book-section">
+                  <div class="book-sec-head">
+                    <span class="step-chip">02</span>
+                    <div><h3>乘客信息</h3><p>姓名与证件号码须与乘机证件一致</p></div>
+                  </div>
+                  <div class="pax-cards">
+                    <div v-for="(p, idx) in bookingPassengers" :key="idx" class="pax-card">
+                      <div class="pax-card-head">
+                        <span class="pax-index">{{ pad2(idx + 1) }}</span>
+                        <strong>乘客 {{ idx + 1 }}</strong>
+                      </div>
+                      <div class="pax-fields">
+                        <label class="plain-field">
+                          <span>姓名</span>
+                          <input type="text" v-model.trim="p.name" maxlength="64" autocomplete="off" spellcheck="false" placeholder="如 买买提江·吾布力喀斯木" :class="{ invalid: bookingAttempted && !validName(p.name) }" @input="bookingAttempted && (bookingError = '')">
+                        </label>
+                        <label class="plain-field">
+                          <span>证件号码</span>
+                          <input type="text" v-model.trim="p.passportNumber" maxlength="20" autocomplete="off" spellcheck="false" placeholder="如 E12345678" class="uppercase" :class="{ invalid: bookingAttempted && !validPassport(p.passportNumber) }" @input="bookingAttempted && (bookingError = '')">
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- 03 seat preference -->
+                <section class="book-section">
+                  <div class="book-sec-head">
+                    <span class="step-chip">03</span>
+                    <div><h3>座位偏好</h3><p>系统为每位乘客分配所选类型的可用座位（同类型中按排号优先）</p></div>
+                  </div>
+                  <div class="seat-cards">
+                    <button v-for="s in seatOptions" :key="s.code" type="button" class="seat-card" :class="{ active: seatPref === s.code, unavailable: !s.enabled }" :disabled="!s.enabled" @click="seatPref = s.code">
+                      <span class="seat-cells" aria-hidden="true">
+                        <span v-for="n in 6" :key="n" class="seat-cell" :class="{ on: s.highlight.includes(n) }"></span>
+                      </span>
+                      <span class="seat-card-info">
+                        <strong>{{ s.label }}</strong>
+                        <small>{{ s.desc }}</small>
+                        <em :class="{ low: !s.enabled }">{{ s.enabled ? '全程可用 ' + s.available + ' 个' : '余票不足（仅 ' + s.available + ' 个）' }}</em>
+                      </span>
+                      <span class="radio-dot" :class="{ on: seatPref === s.code }" aria-hidden="true"></span>
+                    </button>
+                  </div>
+                  <p class="seat-perlegs">
+                    <span v-for="(s, si) in seatOptions" :key="s.code"><template v-if="si > 0"> · </template>{{ s.label }}：{{ s.perLegText }}</span>
+                  </p>
+                  <p v-if="noSeatPreferenceAvailable" class="inline-warn">
+                    当前行程没有一种座位类型能满足 {{ bookingTrip.passengerCount }} 位乘客，请返回结果减少人数或更换其他行程。
+                  </p>
+                  <div v-if="bookingError" class="alert alert-error" role="alert">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v5.5M12 16.3v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    <span>{{ bookingError }}</span>
+                  </div>
+                </section>
+              </div>
+            </div>
+
+            <div class="booking-side-wrap">
+              <aside class="booking-side">
+                <p class="eyebrow light">PRICE PREVIEW</p>
+                <h3>订单金额预估</h3>
+                <div class="bs-route">
+                  <strong>{{ tripFromCity(bookingTrip) }} → {{ tripToCity(bookingTrip) }}</strong>
+                  <span>{{ formatDateCN(bookingQuery.date) }}<br>{{ bookingTrip.passengerCount }} 位乘客</span>
+                </div>
+                <dl class="bs-pricing">
+                  <div>
+                    <dt>票面原价（{{ bookingTrip.passengerCount }} 人）</dt>
+                    <dd>{{ formatMoney(bookingTrip.baseTotal) }}</dd>
+                  </div>
+                  <div v-if="bookingTrip.discountTotal > 0" class="neg">
+                    <dt>{{ bookingTrip.discountAirlineName }} {{ trimZero(bookingTrip.discountPercent) }}% 同航司优惠</dt>
+                    <dd>- {{ formatMoney(bookingTrip.discountTotal) }}</dd>
+                  </div>
+                  <div v-else class="muted">
+                    <dt>{{ bookingTrip.sameAirline ? '同航司行程' : '跨航司组合' }}</dt>
+                    <dd>无同航司优惠</dd>
+                  </div>
+                </dl>
+                <div class="bs-total">
+                  <span>预估应付</span>
+                  <strong>{{ formatMoney(bookingTrip.totalPrice) }}</strong>
+                </div>
+                <p class="bs-note">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2.2" stroke="currentColor" stroke-width="1.7"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                  提交时服务端将重新核验航班、余票与价格，并以服务端结果为准。
+                </p>
+                <button type="button" class="btn btn-primary btn-block bs-submit" @click="submitBooking" :disabled="bookingSubmitting || !seatPref">
+                  <span v-if="bookingSubmitting" class="spinner small" aria-hidden="true"></span>
+                  {{ bookingSubmitting ? '正在提交预订…' : '确认并提交预订' }}
+                </button>
+                <p class="bs-fine">本实验不接入支付与实名认证，收据即时生成。</p>
+              </aside>
+            </div>
+          </div>
+        </template>
+
+        <!-- ---------- 2. Lookup form ---------- -->
+        <template v-else-if="bookingView === 'lookup' && !receipt">
+          <div class="lookup-panel">
+            <header class="booking-head lookup-head">
+              <span class="bh-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M7 4h10a2 2 0 0 1 2 2v14l-3-2-2 2-2-2-2 2-2-2-3 2V6a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 9h6M9 12.5h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+              </span>
+              <div class="bh-text">
+                <p class="eyebrow dark">MANAGE BOOKING</p>
+                <h2>管理预订</h2>
+              </div>
+              <button type="button" class="icon-btn" @click="closeModal" aria-label="关闭管理预订弹窗" :disabled="lookupLoading">
+                <svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+            </header>
+            <div class="lookup-body">
+              <div class="lookup-intro">
+                <p>输入<strong>订单号</strong>和预订时填写的<strong>任一乘机人证件号码</strong>，即可查看电子回执；在行程起飞前还可以取消预订并释放预留座位。</p>
+              </div>
+              <form class="lookup-form" @submit.prevent="queryBooking" novalidate>
+                <label class="plain-field">
+                  <span>订单号 / BOOKING REF</span>
+                  <input type="text" v-model.trim="lookupRef" maxlength="24" class="uppercase ref-input" autocomplete="off" spellcheck="false" placeholder="例如 BK261222-K7M2QX">
+                </label>
+                <label class="plain-field">
+                  <span>证件号码 / PASSPORT NO.</span>
+                  <input type="text" v-model.trim="lookupPassport" maxlength="20" class="uppercase" autocomplete="off" spellcheck="false" placeholder="例如 E12345678">
+                </label>
+                <div v-if="lookupError" class="alert alert-error" role="alert">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v5.5M12 16.3v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                  <span>{{ lookupError }}</span>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg btn-block" :disabled="lookupLoading">
+                  <span v-if="lookupLoading" class="spinner small" aria-hidden="true"></span>
+                  {{ lookupLoading ? '正在查询…' : '查询订单' }}
+                </button>
+              </form>
+              <p class="lookup-tip">刚完成预订？回执页已显示订单号，复制后可在此随时查询或取消。</p>
+            </div>
+          </div>
+        </template>
+
+        <!-- ---------- 3. Receipt ---------- -->
+        <template v-else-if="receipt">
+          <div class="receipt-layout" :class="'receipt-' + receipt.status.toLowerCase()">
+            <header class="receipt-banner">
+              <span class="rb-ico" aria-hidden="true">
+                <svg v-if="receipt.status === 'CONFIRMED'" viewBox="0 0 24 24" fill="none"><path d="M5 12.5 10 17.5 19 7" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <svg v-else-if="receipt.status === 'CANCELLED'" viewBox="0 0 24 24" fill="none"><path d="m7 7 10 10M17 7 7 17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+                <svg v-else viewBox="0 0 24 24" fill="none"><path d="M12 5v9M12 18v.2" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+              </span>
+              <div class="rb-text">
+                <p class="rb-eyebrow">BOOKING RECEIPT</p>
+                <h2>{{ receiptTitle }}</h2>
+                <p>{{ receiptBannerSubtitle }}</p>
+              </div>
+              <div class="rb-ref">
+                <span>订单号 / BOOKING REF</span>
+                <div class="rb-ref-line">
+                  <strong>{{ receipt.bookingRef }}</strong>
+                  <button type="button" class="copy-btn light" @click="copyRef">{{ copied ? '已复制 ✓' : '复制' }}</button>
+                </div>
+              </div>
+              <button type="button" class="receipt-close" @click="closeModal" :disabled="cancelling" aria-label="关闭回执弹窗">
+                <svg viewBox="0 0 24 24" fill="none"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+            </header>
+
+            <div class="receipt-content">
+              <div class="receipt-left">
+                <div class="rc-head">
+                  <h3>行程单</h3>
+                  <span class="status-pill" :class="'pill-' + receipt.status.toLowerCase()">{{ statusText(receipt.status) }}</span>
+                </div>
+
+                <div class="r-itinerary">
+                  <template v-for="(seg, si) in receipt.segments" :key="seg.reservationId">
+                    <div v-if="si > 0" class="r-transfer">
+                      <span class="r-line" aria-hidden="true"></span>
+                      <span class="r-transfer-pill">{{ seg.origin.city }} {{ seg.origin.code }} 中转 · 停留 {{ formatDuration(layoverBefore(receipt, si)) }}</span>
+                      <span class="r-line" aria-hidden="true"></span>
+                    </div>
+                    <article class="r-seg" :class="{ cancelled: seg.status === 'CANCELLED' }">
+                      <div class="r-seg-head">
+                        <span class="airline-logo sm" :class="airlineClass(seg.airlineCode)">{{ seg.airlineCode }}</span>
+                        <strong>{{ seg.airlineName }}</strong>
+                        <span class="r-flight">{{ seg.flightNumber }}</span>
+                        <span class="r-date">{{ formatDateLong(seg.date) }}</span>
+                      </div>
+                      <div class="r-seg-route">
+                        <div class="r-end">
+                          <strong>{{ hm(seg.departureAt) }}</strong>
+                          <span>{{ seg.origin.city }}</span>
+                          <small>{{ seg.origin.code }} · {{ seg.origin.name }}</small>
+                        </div>
+                        <div class="r-mid" aria-hidden="true">
+                          <span class="r-track"></span>
+                          <span class="r-plane">
+                            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.5 12c0 .7-.5 1.2-1.2 1.2h-5.6l-3.1 7.3H9.4l1.6-7.3H5.8l-1.6 2.3H2.6L3.5 12 2.6 8.5h1.6l1.6 2.3H11L9.4 3.5h2.2l3.1 7.3h5.6c.7 0 1.2.5 1.2 1.2Z"/></svg>
+                          </span>
+                          <span class="r-track"></span>
+                        </div>
+                        <div class="r-end right">
+                          <strong>{{ hm(seg.arrivalAt) }}</strong>
+                          <span>{{ seg.destination.city }}</span>
+                          <small>{{ seg.destination.code }} · {{ seg.destination.name }}</small>
+                        </div>
+                      </div>
+                      <div class="r-seg-foot">
+                        <span>航段 {{ si + 1 }} · {{ seg.origin.code }} → {{ seg.destination.code }}</span>
+                        <span>飞行 {{ formatDuration(segDuration(seg)) }} · 票面价 {{ formatMoney(seg.fare) }} / 人</span>
+                      </div>
+                    </article>
+                  </template>
+                </div>
+
+                <div class="rc-head pax-head">
+                  <h3>乘客与座位</h3>
+                  <span class="rc-sub">{{ receiptPrefSummary }}</span>
+                </div>
+                <div class="r-pax-list">
+                  <article v-for="(p, pi) in receipt.passengers" :key="pi" class="r-pax">
+                    <div class="r-pax-head">
+                      <span class="pax-index">{{ pad2(pi + 1) }}</span>
+                      <div>
+                        <strong>{{ p.name }}</strong>
+                        <small>证件 {{ maskPassport(p.passportNumber) }}</small>
+                      </div>
+                    </div>
+                    <div class="r-pax-seats" :style="{ gridTemplateColumns: 'repeat(' + receipt.segments.length + ', minmax(0, 1fr))' }">
+                      <div v-for="seg in receipt.segments" :key="seg.reservationId" class="r-pax-seat">
+                        <div class="rps-info">
+                          <strong>{{ seg.flightNumber }} · {{ seg.origin.city }} → {{ seg.destination.city }}</strong>
+                          <small :class="{ released: seg.status === 'CANCELLED' }">{{ seg.status === 'CANCELLED' ? '座位已释放' : '已分配座位' }}</small>
+                        </div>
+                        <div v-if="seatFor(p, seg)" class="rps-seat" :class="{ released: seg.status === 'CANCELLED' }">
+                          <strong>{{ seatFor(p, seg).label }}</strong>
+                          <span>{{ seatLabel(seatFor(p, seg).type) }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </div>
+
+              <aside class="receipt-right">
+                <div class="summary-card">
+                  <p class="eyebrow dark">PAYMENT SUMMARY</p>
+                  <h3>费用明细</h3>
+                  <dl class="summary-lines">
+                    <div>
+                      <dt>票面原价（{{ receipt.pricing.passengerCount }} 人）</dt>
+                      <dd>{{ formatMoney(receipt.pricing.baseTotal) }}</dd>
+                    </div>
+                    <div v-if="receipt.pricing.discountTotal > 0" class="neg">
+                      <dt>{{ receipt.pricing.discountAirlineName }} 同航司优惠（{{ trimZero(receipt.pricing.discountPercent) }}%）</dt>
+                      <dd>- {{ formatMoney(receipt.pricing.discountTotal) }}</dd>
+                    </div>
+                    <div v-else class="muted">
+                      <dt>{{ receipt.pricing.sameAirline ? '同航司行程' : '跨航司组合' }}</dt>
+                      <dd>无同航司优惠</dd>
+                    </div>
+                  </dl>
+                  <div class="summary-total">
+                    <span>应付合计</span>
+                    <strong>{{ formatMoney(receipt.pricing.totalPrice) }}</strong>
+                  </div>
+                  <div class="summary-times">
+                    <div><span>下单时间</span><span>{{ formatDateTime(receipt.issuedAt) }}</span></div>
+                    <div v-if="receipt.cancelledAt"><span>取消时间</span><span>{{ formatDateTime(receipt.cancelledAt) }}</span></div>
+                  </div>
+
+                  <div v-if="cancelConfirm" class="cancel-confirm">
+                    <div class="cc-text">
+                      <strong>确认取消整个行程吗？</strong>
+                      <span>取消后将立即释放全部 {{ receipt.segments.length }} 个航段的预留座位，且无法恢复。</span>
+                    </div>
+                    <div class="cc-actions">
+                      <button type="button" class="btn btn-ghost" @click="cancelConfirm = false" :disabled="cancelling">暂不取消</button>
+                      <button type="button" class="btn btn-danger" @click="confirmCancel" :disabled="cancelling">
+                        <span v-if="cancelling" class="spinner small" aria-hidden="true"></span>
+                        {{ cancelling ? '正在取消…' : '确认取消' }}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div v-if="receiptActionError" class="alert alert-error receipt-alert" role="alert">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5v5.5M12 16.3v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                    <span>{{ receiptActionError }}</span>
+                  </div>
+
+                  <div class="summary-actions">
+                    <button v-if="receipt.canCancel && !cancelConfirm" type="button" class="btn btn-cancel-soft btn-block" @click="cancelConfirm = true; receiptActionError = ''">取消订单</button>
+                    <button type="button" class="btn btn-primary btn-block summary-main-btn" @click="finishReceipt" :disabled="cancelling">
+                      {{ receiptContext === 'book' ? '查询其他行程' : '查询其他预订' }}
+                    </button>
+                    <button type="button" class="receipt-print-btn" @click="printReceipt">
+                      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7v-6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                      打印 / 保存回执
+                    </button>
+                  </div>
+                  <p class="summary-note">订单存入各航空公司数据库；取消后立即释放预留座位。</p>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </template>
+      </section>
+    </div>
+  </transition>
+
+  <!-- ================================ TOAST ================================ -->
+  <transition name="toast">
+    <div v-if="toast" class="toast" :class="'toast-' + toast.type" role="status">
+      <span class="toast-dot"></span>{{ toast.message }}
+    </div>
+  </transition>
+</div>
+
+<noscript>
+  <div style="padding:32px;font-family:sans-serif;text-align:center">本系统需要启用 JavaScript 才能使用在线机票预订功能。</div>
+</noscript>
+
+<script src="/vendor/vue.global.prod.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
