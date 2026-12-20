@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="54" viewBox="0 0 1120 54" role="img" aria-label="请使用 Start.bat 一键启动整个程序">
+  <rect x="1" y="1" width="1118" height="52" rx="12" fill="#fff1f0" stroke="#efb4ae" stroke-width="1.5"/>
+  <circle cx="26" cy="27" r="7" fill="#d32f2f"/>
+  <circle cx="26" cy="27" r="3" fill="#ff8a80"/>
+  <text x="44" y="33" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC','Segoe UI',sans-serif" font-size="17.5" font-weight="700" fill="#c62828">请使用 Start.bat 一键启动整个程序：自动检查 Java 21 / H2 / Vue 环境，缺少的自动下载，就绪后直接运行并打开浏览器</text>
+</svg>

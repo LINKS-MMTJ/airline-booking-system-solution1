@@ -1,3 +1,5 @@
+![请使用 Start.bat 一键启动整个程序：自动检查环境、缺少自动下载、就绪后直接运行并打开浏览器](docs/start-here-red.svg)
+
 <p style="color:#d32f2f;font-weight:800;font-size:1.15em;margin:0 0 12px 0;">
   <font color="#d32f2f"><strong>🔴 请使用 Start.bat 一键启动整个程序：自动检查 Java 21、H2 驱动、Vue 运行时与编译产物，缺少的会自动联网下载，全部就绪后直接运行并打开浏览器。</strong></font>
 </p>
